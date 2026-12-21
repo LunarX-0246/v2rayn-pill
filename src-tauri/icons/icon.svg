@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="24" y1="18" x2="232" y2="238" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60bdff" />
+      <stop offset="52%" stop-color="#3592f8" />
+      <stop offset="100%" stop-color="#1f6ee0" />
+    </linearGradient>
+    <radialGradient id="sheen" cx="30%" cy="20%" r="68%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.48" />
+      <stop offset="55%" stop-color="#bae6fd" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <!-- Porcelain sky squircle base -->
+  <rect x="16" y="16" width="224" height="224" rx="54" fill="url(#bg)" />
+  <rect x="16" y="16" width="224" height="224" rx="54" fill="url(#sheen)" />
+  <rect x="17.5" y="17.5" width="221" height="221" rx="52.5" stroke="#ffffff" stroke-opacity="0.38" stroke-width="3" />
+  <!-- Crisp frosted white floating pill -->
+  <rect x="44" y="78" width="168" height="100" rx="50" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.94" stroke-width="11" />
+  <!-- Bold white V twin-core mark inside the pill -->
+  <path d="M90 104 L128 156 L166 104" stroke="#ffffff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Subtle porcelain node dot -->
+  <circle cx="128" cy="99" r="6.5" fill="#e0f2fe" />
+</svg>
