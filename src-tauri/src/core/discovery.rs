@@ -94,11 +94,15 @@ pub struct V2raynSnapshot {
     pub not_proxy_local_address: bool,
     /// guiNConfig.json 中 TunModeItem.EnableTun
     pub config_tun_enabled: bool,
-    /// binConfigs\configPre.json 是否包含 tun 入站
-    pub config_pre_has_tun: bool,
-    /// 动态读取自 binConfigs\configPre.json 的 experimental.clash_api.external_controller
+    /// guiNConfig.json 中 TunModeItem.EnableLegacyProtect（true=sing-box TUN，false=Xray 原生 TUN）
+    pub enable_legacy_protect: bool,
+    /// binConfigs\configPre.json 或 config.json 是否包含 tun 入站（兼容 sing-box 与 Xray 原生 TUN）
+    pub config_has_tun_inbound: bool,
+    /// 从 configPre.json / config.json 解析出的 TUN 虚拟网卡名（如 xray0 / singbox_tun）
+    pub tun_interface_name: Option<String>,
+    /// 动态读取自 binConfigs\configPre.json 或 config.json 的 experimental.clash_api.external_controller
     pub clash_api_controller: Option<String>,
-    /// 动态读取自 binConfigs\configPre.json 的 experimental.clash_api.secret（可选）
+    /// 动态读取自 binConfigs\configPre.json 或 config.json 的 experimental.clash_api.secret（可选）
     pub clash_api_secret: Option<String>,
     /// GlobalHotkeys: 0 = ShowForm
     pub hotkey_show_form: Option<V2raynHotkey>,
@@ -135,7 +139,9 @@ impl Default for V2raynSnapshot {
             system_proxy_exceptions: None,
             not_proxy_local_address: true,
             config_tun_enabled: false,
-            config_pre_has_tun: false,
+            enable_legacy_protect: false,
+            config_has_tun_inbound: false,
+            tun_interface_name: None,
             clash_api_controller: None,
             clash_api_secret: None,
             hotkey_show_form: None,
@@ -260,44 +266,44 @@ pub fn probe_running_processes() -> ProcessProbe {
     ProcessProbe::default()
 }
 
-/// 标准化用户或进程解析出的路径，定位到 v2rayN 根目录（含 guiConfigs 或 v2rayN.exe）
-fn normalize_v2rayn_root(raw: &Path) -> Option<PathBuf> {
+/// 标准化路径并检查是否包含实际的 guiConfigs\guiNConfig.json
+fn resolve_dir_with_config(raw: &Path) -> Option<PathBuf> {
     if !raw.exists() {
         return None;
     }
-    if raw.is_file() {
-        let parent = raw.parent()?;
-        return normalize_v2rayn_root(parent);
+    let dir = if raw.is_file() { raw.parent()? } else { raw };
+    if dir.join("guiConfigs").join("guiNConfig.json").exists() {
+        return Some(dir.to_path_buf());
     }
-    if raw.join("guiConfigs").join("guiNConfig.json").exists()
-        || raw.join("v2rayN.exe").exists()
-        || raw.join("guiConfigs").exists()
-    {
-        return Some(raw.to_path_buf());
-    }
-    // 兼容用户误填为 ...\V2RayN\guiConfigs 的情况，自动上溯一级
-    if raw.join("guiNConfig.json").exists() {
-        if let Some(parent) = raw.parent() {
-            return Some(parent.to_path_buf());
+    if dir.join("guiNConfig.json").exists() {
+        if let Some(parent) = dir.parent() {
+            if parent.join("guiConfigs").join("guiNConfig.json").exists() {
+                return Some(parent.to_path_buf());
+            }
         }
     }
     None
 }
 
-/// 自动定位 v2rayN 根目录（绿色便携优先）：
-/// 1. 高级设置中用户手动指定的 customV2raynDir；
-/// 2. 运行中的 v2rayN.exe 所在目录（QueryFullProcessImageNameW 零配置命中任意盘符）；
-/// 3. Windows 开机自启注册表 Run 项扫描；
-/// 4. 常见绿色目录兜底扫描。
-pub fn locate_v2rayn_dir(custom_dir: &str, proc_probe: Option<&ProcessProbe>) -> Option<PathBuf> {
-    let trimmed = custom_dir.trim().trim_matches('"');
-    if !trimmed.is_empty() {
-        if let Some(root) = normalize_v2rayn_root(Path::new(trimmed)) {
-            return Some(root);
-        }
+/// 标准化用户或进程解析出的路径，定位到 v2rayN 根目录（含 guiConfigs 或 v2rayN.exe）
+fn normalize_v2rayn_root(raw: &Path) -> Option<PathBuf> {
+    if let Some(p) = resolve_dir_with_config(raw) {
+        return Some(p);
     }
+    if !raw.exists() {
+        return None;
+    }
+    let dir = if raw.is_file() { raw.parent()? } else { raw };
+    if dir.join("guiConfigs").exists() || dir.join("v2rayN.exe").exists() {
+        return Some(dir.to_path_buf());
+    }
+    None
+}
 
-    // 2. 优先从运行中的 v2rayN.exe 进程反推所在目录
+/// 自动定位 v2rayN 根目录（绿色便携优先，同时兼容安装版配置目录与程序目录分离）：
+/// 1. 优先命中真实包含 guiConfigs\guiNConfig.json 的目录（自定义目录 > 进程目录 > AppData > 注册表 > 常见路径）；
+/// 2. 若均未找到配置文件，再回退到包含 v2rayN.exe 或 guiConfigs 的目录。
+pub fn locate_v2rayn_dir(custom_dir: &str, proc_probe: Option<&ProcessProbe>) -> Option<PathBuf> {
     let owned_probe;
     let probe = match proc_probe {
         Some(p) => p,
@@ -306,22 +312,29 @@ pub fn locate_v2rayn_dir(custom_dir: &str, proc_probe: Option<&ProcessProbe>) ->
             &owned_probe
         }
     };
-    if let Some(exe) = &probe.v2rayn_exe {
-        if let Some(root) = normalize_v2rayn_root(exe) {
-            return Some(root);
-        }
-    }
 
-    // 3. 扫描开机自启注册表项
+    let mut ordered_candidates: Vec<PathBuf> = Vec::new();
+    let trimmed = custom_dir.trim().trim_matches('"');
+    if !trimmed.is_empty() {
+        ordered_candidates.push(PathBuf::from(trimmed));
+    }
+    if let Some(exe) = &probe.v2rayn_exe {
+        ordered_candidates.push(exe.clone());
+    }
+    // 安装版 v2rayN 常将 guiConfigs 放在 Roaming/Local AppData 中
+    if let Some(roaming) = dirs::config_dir() {
+        ordered_candidates.push(roaming.join("v2rayN"));
+    }
+    if let Some(local_app) = dirs::data_local_dir() {
+        ordered_candidates.push(local_app.join("v2rayN"));
+        ordered_candidates.push(local_app.join("Programs").join("v2rayN"));
+    }
     #[cfg(windows)]
     if let Some(exe) = find_v2rayn_exe_from_registry() {
-        if let Some(root) = normalize_v2rayn_root(&exe) {
-            return Some(root);
-        }
+        ordered_candidates.push(exe);
     }
 
-    // 4. 常见绿色解压目录兜底扫描
-    let mut candidates: Vec<PathBuf> = vec![
+    ordered_candidates.extend([
         PathBuf::from(r"D:\Software\V2RayN"),
         PathBuf::from(r"D:\Software\v2rayN"),
         PathBuf::from(r"C:\Software\v2rayN"),
@@ -331,21 +344,21 @@ pub fn locate_v2rayn_dir(custom_dir: &str, proc_probe: Option<&ProcessProbe>) ->
         PathBuf::from(r"E:\v2rayN"),
         PathBuf::from(r"D:\Tools\v2rayN"),
         PathBuf::from(r"C:\Program Files\v2rayN"),
-    ];
-    if let Some(local_app) = dirs::data_local_dir() {
-        candidates.push(local_app.join("v2rayN"));
-        candidates.push(local_app.join("Programs").join("v2rayN"));
-    }
-    if let Some(roaming) = dirs::config_dir() {
-        candidates.push(roaming.join("v2rayN"));
-    }
+    ]);
     if let Some(home) = dirs::home_dir() {
-        candidates.push(home.join("v2rayN"));
-        candidates.push(home.join("Desktop").join("v2rayN"));
+        ordered_candidates.push(home.join("v2rayN"));
+        ordered_candidates.push(home.join("Desktop").join("v2rayN"));
     }
 
-    for dir in candidates {
-        if let Some(root) = normalize_v2rayn_root(&dir) {
+    // 第一轮：严格优先选择真正包含 guiConfigs\guiNConfig.json 的目录
+    for dir in &ordered_candidates {
+        if let Some(root) = resolve_dir_with_config(dir) {
+            return Some(root);
+        }
+    }
+    // 第二轮：兜底匹配含 guiConfigs 或 v2rayN.exe 的目录
+    for dir in &ordered_candidates {
+        if let Some(root) = normalize_v2rayn_root(dir) {
             return Some(root);
         }
     }
@@ -510,6 +523,10 @@ pub fn read_v2rayn_snapshot_with_probe(
                 .get("EnableTun")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+            snap.enable_legacy_protect = tun
+                .get("EnableLegacyProtect")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
         }
 
         if let Some(hotkeys) = val.get("GlobalHotkeys").and_then(|v| v.as_array()) {
@@ -546,27 +563,61 @@ pub fn read_v2rayn_snapshot_with_probe(
         }
     }
 
-    // 2. 只读解析 binConfigs\configPre.json（提取动态 Clash API 地址、Secret 与 TUN 入站）
-    let config_pre_path = root_dir.join("binConfigs").join("configPre.json");
-    if let Some(val) = read_json(&config_pre_path) {
-        if let Some(clash_api) = val.get("experimental").and_then(|e| e.get("clash_api")) {
-            snap.clash_api_controller = clash_api
-                .get("external_controller")
-                .and_then(|v| v.as_str())
-                .and_then(normalize_http_base);
-            snap.clash_api_secret = clash_api
-                .get("secret")
-                .and_then(|v| v.as_str())
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty());
+    // 2. 同时只读解析 binConfigs\configPre.json（双核 sing-box）与 binConfigs\config.json（单核 sing-box / Xray 原生 TUN）
+    //    - 优先从 configPre.json 提取 Clash API，缺失时自动回退至 config.json；
+    //    - 任一配置存在 type=="tun"（sing-box）或 protocol=="tun"（Xray 原生 TUN）均标记 config_has_tun_inbound，
+    //      并提取对应的 TUN 网卡名称供 Windows GetIfTable2 实时网速统计使用。
+    for filename in ["configPre.json", "config.json"] {
+        let cfg_path = root_dir.join("binConfigs").join(filename);
+        let Some(val) = read_json(&cfg_path) else {
+            continue;
+        };
+
+        if snap.clash_api_controller.is_none() {
+            if let Some(clash_api) = val.get("experimental").and_then(|e| e.get("clash_api")) {
+                snap.clash_api_controller = clash_api
+                    .get("external_controller")
+                    .and_then(|v| v.as_str())
+                    .and_then(normalize_http_base);
+                if snap.clash_api_secret.is_none() {
+                    snap.clash_api_secret = clash_api
+                        .get("secret")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty());
+                }
+            }
         }
+
         if let Some(inbounds) = val.get("inbounds").and_then(|v| v.as_array()) {
-            snap.config_pre_has_tun = inbounds.iter().any(|item| {
-                item.get("type")
+            for item in inbounds {
+                let is_singbox_tun = item
+                    .get("type")
                     .and_then(|t| t.as_str())
                     .map(|s| s.eq_ignore_ascii_case("tun"))
-                    .unwrap_or(false)
-            });
+                    .unwrap_or(false);
+                let is_xray_tun = item
+                    .get("protocol")
+                    .and_then(|t| t.as_str())
+                    .map(|s| s.eq_ignore_ascii_case("tun"))
+                    .unwrap_or(false);
+                if is_singbox_tun || is_xray_tun {
+                    snap.config_has_tun_inbound = true;
+                    // 当使用 Xray 原生 TUN 时优先记录 config.json 中的 settings.name（如 xray0）
+                    let parsed_name = item
+                        .get("settings")
+                        .and_then(|s| s.get("name"))
+                        .and_then(|v| v.as_str())
+                        .or_else(|| item.get("interface_name").and_then(|v| v.as_str()))
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty());
+                    if let Some(name) = parsed_name {
+                        if filename == "config.json" || snap.tun_interface_name.is_none() {
+                            snap.tun_interface_name = Some(name);
+                        }
+                    }
+                }
+            }
         }
     }
 

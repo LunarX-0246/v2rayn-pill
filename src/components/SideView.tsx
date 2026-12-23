@@ -30,22 +30,22 @@ export const SIDE_COLLAPSED_RADIUS = 15;
 function SideCompactSpeed() {
   const upSpeed = useAppStore((s) => s.status.upSpeed);
   const downSpeed = useAppStore((s) => s.status.downSpeed);
-  const clashApiConnected = useAppStore((s) => s.status.clashApiConnected);
+  const speedAvailable = useAppStore((s) => s.status.speedAvailable);
 
   return (
     <div
       className="flex items-center justify-center gap-2 text-[14.5px] leading-none font-semibold tabular-nums"
       style={{
-        color: clashApiConnected ? "var(--text-primary)" : "var(--text-muted)",
+        color: speedAvailable ? "var(--text-primary)" : "var(--text-muted)",
       }}
     >
       <span className="inline-flex w-[66px] items-center gap-0.5 whitespace-nowrap">
         <SpeedArrow direction="up" size={12.5} />
-        <span>{clashApiConnected ? formatCompactSpeed(upSpeed) : "--"}</span>
+        <span>{speedAvailable ? formatCompactSpeed(upSpeed) : "--"}</span>
       </span>
       <span className="inline-flex w-[66px] items-center justify-end gap-0.5 whitespace-nowrap">
         <SpeedArrow direction="down" size={12.5} />
-        <span>{clashApiConnected ? formatCompactSpeed(downSpeed) : "--"}</span>
+        <span>{speedAvailable ? formatCompactSpeed(downSpeed) : "--"}</span>
       </span>
     </div>
   );
@@ -54,22 +54,22 @@ function SideCompactSpeed() {
 function SideFullSpeed() {
   const upSpeed = useAppStore((s) => s.status.upSpeed);
   const downSpeed = useAppStore((s) => s.status.downSpeed);
-  const clashApiConnected = useAppStore((s) => s.status.clashApiConnected);
+  const speedAvailable = useAppStore((s) => s.status.speedAvailable);
 
   return (
     <div
       className="flex items-center gap-1 text-[14px] font-semibold tabular-nums"
       style={{
-        color: clashApiConnected ? "var(--text-primary)" : "var(--text-muted)",
+        color: speedAvailable ? "var(--text-primary)" : "var(--text-muted)",
       }}
     >
       <span className="inline-flex w-[78px] items-center gap-0.5 whitespace-nowrap">
         <SpeedArrow direction="up" size={12.5} />
-        <span>{clashApiConnected ? formatFullSpeed(upSpeed) : "--"}</span>
+        <span>{speedAvailable ? formatFullSpeed(upSpeed) : "--"}</span>
       </span>
       <span className="inline-flex w-[78px] items-center gap-0.5 whitespace-nowrap">
         <SpeedArrow direction="down" size={12.5} />
-        <span>{clashApiConnected ? formatFullSpeed(downSpeed) : "--"}</span>
+        <span>{speedAvailable ? formatFullSpeed(downSpeed) : "--"}</span>
       </span>
     </div>
   );
@@ -313,6 +313,7 @@ export function SideExpandedContent({
             activeNode={activeNode}
             activeRoutingName={activeRoutingName}
             clashApiConnected={clashApiConnected}
+            tunEnabled={tunEnabled}
             activeConnections={activeConnections}
             proxyConnections={proxyConnections}
             directConnections={directConnections}

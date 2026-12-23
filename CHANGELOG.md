@@ -2,6 +2,16 @@
 
 本项目版本号遵循 [语义化版本（Semantic Versioning）](https://semver.org/zh-CN/)。
 
+## [0.1.1] - 2026-12-23
+
+### 新增与修复（Added & Fixed）
+- **全面兼容 Xray 原生 TUN（v2rayN 8.x「旧版 TUN 保护 = Off」默认模式）**：
+  - 同时只读解析 `binConfigs\configPre.json` 与 `binConfigs\config.json` 的 `tun` 入站与 `clash_api` 配置（兼容双核 sing-box、单核 sing-box 与 Xray 原生 TUN）；
+  - 新增 Windows 原生 `GetIfTable2` Wintun 虚拟网卡实时字节计数器（严格排除 Clash/Mihomo/WireGuard/Tailscale 网卡以保持零冲突共存），Xray 原生 TUN 下不仅准确点亮 `TUN` 徽章与「运行中」状态，还直接提供每秒实时上传/下载网速；
+  - 新增 `sing-box` 运行时的 `LocalPort + 6` Clash API 兜底探测，以及安装版 `%APPDATA%\v2rayN` 与程序目录分离场景的配置目录优先匹配。
+- **彻底消除 Xray Info 日志刷屏**：
+  - 本地混合端口存活探测改用 Windows 原生 `GetExtendedTcpTable` 静默查询 TCP LISTEN 表，不再每 2 秒发起 TCP 探活连接，彻底消灭 v2rayN 日志窗中的 `proxy/socks: Connection closed immediately, likely health check connection` 刷屏。
+
 ## [0.1.0] - 2026-12-21
 
 ### 新增（Added）

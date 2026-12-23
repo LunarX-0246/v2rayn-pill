@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 const MOCK_BROWSER_STATUS: RuntimeStatus = {
   connected: true,
   clashApiConnected: true,
+  speedAvailable: true,
   channel: "clash-api",
   endpointLabel: "http://127.0.0.1:10814",
   coreLabel: "双核 (Xray + sing-box)",
@@ -85,6 +86,7 @@ const MOCK_BROWSER_STATUS: RuntimeStatus = {
 const INITIAL_DESKTOP_STATUS: RuntimeStatus = {
   connected: false,
   clashApiConnected: false,
+  speedAvailable: false,
   channel: "disconnected",
   endpointLabel: "正在探测 v2rayN...",
   coreLabel: "未运行",
@@ -257,8 +259,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
     })),
 
   switchMode: async (mode) => {
-    if (!get().status.clashApiConnected) {
-      get().showToast("需在 v2rayN 开启 TUN 模式后支持秒切分流模式", 3200);
+    const curStatus = get().status;
+    if (!curStatus.clashApiConnected) {
+      get().showToast(
+        curStatus.channel === "xray-tun"
+          ? "Xray 原生 TUN 不支持热切模式；在 v2rayN「Tun 模式设置」开启「旧版 TUN 保护」后支持秒切"
+          : "需在 v2rayN 开启 TUN 模式后支持秒切分流模式",
+        3800,
+      );
       return;
     }
     if (!isTauriRuntime()) {
@@ -380,10 +388,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
         set({ status: { ...next, isMock: false } });
         get().showToast(
           next.clashApiConnected
-            ? "双核已连接（TUN 在线）"
-            : next.connected
-              ? "主核已在线（TUN 未开启）"
-              : "未检测到运行中的 v2rayN",
+            ? "双核已连接（sing-box TUN 在线）"
+            : next.channel === "xray-tun"
+              ? "Xray 原生 TUN 已在线"
+              : next.connected
+                ? "主核已在线（TUN 未开启）"
+                : "未检测到运行中的 v2rayN",
         );
       }
     } catch (err) {

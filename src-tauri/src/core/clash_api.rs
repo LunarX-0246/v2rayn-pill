@@ -87,11 +87,13 @@ impl ClashApiClient {
 
     /// 动态探测可用的 sing-box Clash API 终端：
     /// 1. 优先使用用户在高级设置中填写的 customControllerUrl；
-    /// 2. 其次使用从 binConfigs\configPre.json 动态解析的 external_controller。
+    /// 2. 其次使用从 configPre.json / config.json 动态解析的 external_controller；
+    /// 3. 若 sing-box.exe 正在运行但未解析到地址，兜底探测 v2rayN 标准偏移端口 LocalPort + 6（如 10814）。
     pub async fn probe_endpoint(
         &self,
         settings: &AppSettings,
         snap: &V2raynSnapshot,
+        sing_box_running: bool,
     ) -> Option<(ClashApiEndpoint, ClashApiConfigs)> {
         let mut candidates: Vec<ClashApiEndpoint> = Vec::new();
         let effective_secret = if !settings.custom_secret.trim().is_empty() {
@@ -111,6 +113,17 @@ impl ClashApiClient {
             if !candidates.iter().any(|c| c.base_url == *auto_url) {
                 candidates.push(ClashApiEndpoint {
                     base_url: auto_url.clone(),
+                    secret: effective_secret.clone(),
+                });
+            }
+        }
+
+        // 仅在 sing-box 进程真实运行时兜底探测 v2rayN 标准 Clash API 端口（LocalPort + 6），绝不误连其他客户端
+        if sing_box_running && snap.local_port > 0 && snap.local_port <= 65529 {
+            let fallback_url = format!("http://127.0.0.1:{}", snap.local_port + 6);
+            if !candidates.iter().any(|c| c.base_url == fallback_url) {
+                candidates.push(ClashApiEndpoint {
+                    base_url: fallback_url,
                     secret: effective_secret,
                 });
             }

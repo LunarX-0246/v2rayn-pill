@@ -14,6 +14,7 @@ interface NodeRoutingCardProps {
   activeNode: ActiveNodeInfo | null;
   activeRoutingName: string | null;
   clashApiConnected: boolean;
+  tunEnabled: boolean;
   activeConnections: number;
   proxyConnections: number;
   directConnections: number;
@@ -26,6 +27,7 @@ export function NodeRoutingCard({
   activeNode,
   activeRoutingName,
   clashApiConnected,
+  tunEnabled,
   activeConnections,
   proxyConnections,
   directConnections,
@@ -37,6 +39,7 @@ export function NodeRoutingCard({
   const protocol = activeNode?.protocol || null;
   const delayMs = activeNode?.delayMs ?? null;
   const routingLabel = activeRoutingName || "默认路由规则";
+  const isXrayNativeTun = !clashApiConnected && tunEnabled;
 
   const connTooltip = `活跃连接 ${activeConnections}（代理 ${proxyConnections} · 直连 ${directConnections}）`;
   const cardTooltip = [
@@ -45,7 +48,9 @@ export function NodeRoutingCard({
     `路由：${routingLabel}`,
     clashApiConnected
       ? connTooltip
-      : "开启 TUN 后显示实时网速并支持秒切模式",
+      : isXrayNativeTun
+        ? "Xray 原生 TUN 运行中（Wintun 实时测速；开启「旧版 TUN 保护」后支持秒切分流模式）"
+        : "开启 TUN 后显示实时网速并支持秒切模式",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -120,6 +125,17 @@ export function NodeRoutingCard({
                 <Trash2 className="h-[11px] w-[11px]" />
               </button>
             </div>
+          ) : isXrayNativeTun ? (
+            <span
+              title="Xray 原生 TUN 运行中（实时网速来自 Windows Wintun 虚拟网卡；开启 v2rayN「旧版 TUN 保护」可支持秒切分流模式）"
+              className="shrink-0 rounded-full px-1.5 py-[1.5px] text-[11px] font-semibold"
+              style={{
+                background: "var(--status-ok-bg)",
+                color: "var(--status-ok)",
+              }}
+            >
+              Xray TUN
+            </span>
           ) : (
             <span
               title="开启 TUN 后显示实时网速并支持秒切模式"
@@ -211,6 +227,13 @@ export function NodeRoutingCard({
               <span>清理</span>
             </button>
           </>
+        ) : isXrayNativeTun ? (
+          <span
+            className="truncate text-[12px] font-medium"
+            style={{ color: "var(--status-ok)" }}
+          >
+            Xray 原生 TUN 运行中（Wintun 实时测速）
+          </span>
         ) : (
           <span
             className="truncate text-[12px] font-medium"

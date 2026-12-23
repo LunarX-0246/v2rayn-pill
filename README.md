@@ -77,9 +77,10 @@
 ## 常见问题排查（FAQ）
 
 <details>
-<summary><b>1. 为什么关闭 TUN 后网速显示 <code>--</code>，且模式分段条提示需要开启 TUN？</b></summary>
+<summary><b>1. 为什么在 Xray 原生 TUN 或关闭 TUN 时，规则 / 全局 / 直连按钮是只读的？</b></summary>
 
-v2rayN 8.x 仅在启用 TUN 模式时会启动 `sing-box` 并暴露 `binConfigs\configPre.json` 中的 Clash API（支持 `/traffic` 实时网速与 `Rule/Global/Direct` 秒切）；关闭 TUN 仅用 Xray + 系统代理时该控制口不会监听。此时 `v2rayn-pill` 仍通过本地混合端口保持「在线」状态并正常控制「系统代理」、展示当前节点与路由规则集；开启 TUN 后即自动无缝接入实时网速与秒切分流模式。
+- **Xray 原生 TUN（v2rayN 8.x「Tun 模式设置 → 旧版 TUN 保护 = Off」）**：`v2rayn-pill` 会自动点亮 `TUN` 徽章并通过 Windows 原生 Wintun 虚拟网卡计数器显示实时上下行网速；但因 Xray 原生 TUN 不暴露 Clash API，无法热切 `Rule/Global/Direct` 模式（若希望在悬浮窗里秒切模式并管理活跃连接，在 v2rayN「参数设置 → Tun 模式设置」中开启 **「旧版 TUN 保护」** 切为 `sing-box` TUN 即可）。
+- **关闭 TUN（仅 Xray + 系统代理）**：底层无虚拟网卡与 Clash API，`v2rayn-pill` 仍通过本地端口静默探测保持「在线」并正常控制系统代理、展示当前节点与路由规则集，网速优雅显示 `--`。
 </details>
 
 <details>

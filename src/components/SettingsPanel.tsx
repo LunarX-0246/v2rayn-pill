@@ -105,9 +105,11 @@ export function SettingsPanel({
   const channelText =
     status.channel === "clash-api"
       ? "双核在线"
-      : status.channel === "local-port"
-        ? "主核在线"
-        : "内核未连接";
+      : status.channel === "xray-tun"
+        ? "Xray TUN"
+        : status.channel === "local-port"
+          ? "主核在线"
+          : "内核未连接";
 
   const channelDetail = [
     status.coreLabel,

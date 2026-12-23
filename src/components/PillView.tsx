@@ -40,27 +40,30 @@ export function getPillCollapsedWidth(
 function CompactSpeedPair() {
   const upSpeed = useAppStore((s) => s.status.upSpeed);
   const downSpeed = useAppStore((s) => s.status.downSpeed);
-  const clashApiConnected = useAppStore((s) => s.status.clashApiConnected);
+  const speedAvailable = useAppStore((s) => s.status.speedAvailable);
+  const channel = useAppStore((s) => s.status.channel);
 
   return (
     <div
       className="flex items-center gap-1.5 text-[15.5px] font-semibold tabular-nums"
       style={{
-        color: clashApiConnected ? "var(--text-primary)" : "var(--text-muted)",
+        color: speedAvailable ? "var(--text-primary)" : "var(--text-muted)",
       }}
       title={
-        clashApiConnected
-          ? "sing-box TUN 实时代理网速"
-          : "开启 TUN 后显示实时网速"
+        channel === "xray-tun"
+          ? "Xray 原生 TUN 实时网速（Windows Wintun 虚拟网卡计数器）"
+          : speedAvailable
+            ? "sing-box TUN 实时代理网速"
+            : "开启 TUN 后显示实时网速"
       }
     >
       <span className="inline-flex w-[72px] items-center gap-0.5 whitespace-nowrap">
         <SpeedArrow direction="up" size={14} />
-        <span>{clashApiConnected ? formatCompactSpeed(upSpeed) : "--"}</span>
+        <span>{speedAvailable ? formatCompactSpeed(upSpeed) : "--"}</span>
       </span>
       <span className="inline-flex w-[72px] items-center gap-0.5 whitespace-nowrap">
         <SpeedArrow direction="down" size={14} />
-        <span>{clashApiConnected ? formatCompactSpeed(downSpeed) : "--"}</span>
+        <span>{speedAvailable ? formatCompactSpeed(downSpeed) : "--"}</span>
       </span>
     </div>
   );
@@ -70,27 +73,30 @@ function CompactSpeedPair() {
 function FullSpeedPair() {
   const upSpeed = useAppStore((s) => s.status.upSpeed);
   const downSpeed = useAppStore((s) => s.status.downSpeed);
-  const clashApiConnected = useAppStore((s) => s.status.clashApiConnected);
+  const speedAvailable = useAppStore((s) => s.status.speedAvailable);
+  const channel = useAppStore((s) => s.status.channel);
 
   return (
     <div
       className="flex items-center gap-1.5 text-[14.5px] font-semibold tabular-nums"
       style={{
-        color: clashApiConnected ? "var(--text-primary)" : "var(--text-muted)",
+        color: speedAvailable ? "var(--text-primary)" : "var(--text-muted)",
       }}
       title={
-        clashApiConnected
-          ? "sing-box TUN 实时代理网速"
-          : "开启 TUN 后显示实时网速"
+        channel === "xray-tun"
+          ? "Xray 原生 TUN 实时网速（Windows Wintun 虚拟网卡计数器）"
+          : speedAvailable
+            ? "sing-box TUN 实时代理网速"
+            : "开启 TUN 后显示实时网速"
       }
     >
       <span className="inline-flex w-[84px] items-center gap-0.5 whitespace-nowrap">
         <SpeedArrow direction="up" size={13} />
-        <span>{clashApiConnected ? formatFullSpeed(upSpeed) : "--"}</span>
+        <span>{speedAvailable ? formatFullSpeed(upSpeed) : "--"}</span>
       </span>
       <span className="inline-flex w-[84px] items-center gap-0.5 whitespace-nowrap">
         <SpeedArrow direction="down" size={13} />
-        <span>{clashApiConnected ? formatFullSpeed(downSpeed) : "--"}</span>
+        <span>{speedAvailable ? formatFullSpeed(downSpeed) : "--"}</span>
       </span>
     </div>
   );
@@ -386,6 +392,7 @@ export function PillExpandedContent({
               activeNode={activeNode}
               activeRoutingName={activeRoutingName}
               clashApiConnected={clashApiConnected}
+              tunEnabled={tunEnabled}
               activeConnections={activeConnections}
               proxyConnections={proxyConnections}
               directConnections={directConnections}

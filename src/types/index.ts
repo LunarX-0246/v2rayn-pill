@@ -30,8 +30,12 @@ export const UI_SCALE_FACTOR: Record<UiScale, number> = {
   large: 1.12,
 };
 
-/** 两层在线探测通道：TUN Clash API 双核全功能 / 仅本地主核端口 / 离线 */
-export type ConnectionChannel = "clash-api" | "local-port" | "disconnected";
+/** 三态在线探测通道：sing-box TUN Clash API / Xray 原生 TUN / 仅本地主核端口 / 离线 */
+export type ConnectionChannel =
+  | "clash-api"
+  | "xray-tun"
+  | "local-port"
+  | "disconnected";
 
 /** 系统代理同步控制轨道：热键原生协同 / 注册表直连兜底 */
 export type SyncStrategy = "hotkey" | "direct";
@@ -61,8 +65,10 @@ export interface SubscriptionInfo {
 export interface RuntimeStatus {
   /** 第 1 层主核或第 2 层 Clash API 任一在线即为 true（绝不在仅开系统代理时误报离线） */
   connected: boolean;
-  /** 第 2 层 sing-box Clash API 是否连通（决定实时网速、秒切模式与连接统计） */
+  /** 第 2 层 sing-box Clash API 是否连通（决定秒切模式与活跃连接统计） */
   clashApiConnected: boolean;
+  /** 当前是否具备实时网速数据（sing-box /traffic 或 Xray 原生 TUN Wintun 计数器） */
+  speedAvailable: boolean;
   /** 当前通道类型 */
   channel: ConnectionChannel;
   /** 连接诊断提示信息 */

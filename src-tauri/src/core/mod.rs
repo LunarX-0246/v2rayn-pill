@@ -16,11 +16,13 @@ use discovery::{ActiveNodeInfo, SubscriptionInfo, V2raynSnapshot};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeStatus {
-    /// 第 1 层或第 2 层在线状态（仅开 Xray + 系统代理时仍为 true，绝不误报离线）
+    /// 第 1 层主核、Xray 原生 TUN 或第 2 层 Clash API 任一在线即为 true
     pub connected: bool,
-    /// 第 2 层 sing-box Clash API 是否连通（决定实时网速与秒切模式是否可用）
+    /// 第 2 层 sing-box Clash API 是否连通（决定是否支持 Rule/Global/Direct 秒切与活跃连接管理）
     pub clash_api_connected: bool,
-    /// 当前通信通道："clash-api" | "local-port" | "disconnected"
+    /// 当前是否具备实时网速数据（sing-box Clash API /traffic 或 Xray 原生 TUN Wintun 虚拟网卡计数器）
+    pub speed_available: bool,
+    /// 当前通信通道："clash-api" | "xray-tun" | "local-port" | "disconnected"
     pub channel: String,
     /// 连接终端诊断描述
     pub endpoint_label: String,
@@ -71,6 +73,7 @@ impl Default for RuntimeStatus {
         Self {
             connected: false,
             clash_api_connected: false,
+            speed_available: false,
             channel: "disconnected".to_string(),
             endpoint_label: "正在探测 v2rayN...".to_string(),
             core_label: "未运行".to_string(),

@@ -145,9 +145,15 @@ pub async fn switch_proxy_mode(
 ) -> Result<ActionFeedback, String> {
     if state.clash_api.current_endpoint().is_none() {
         let status = state.status.read().map(|s| s.clone()).unwrap_or_default();
+        let notice = if status.channel == "xray-tun" {
+            "Xray 原生 TUN 不支持热切模式；在 v2rayN「Tun 模式设置」开启「旧版 TUN 保护」切换为 sing-box 后支持秒切"
+                .to_string()
+        } else {
+            "需在 v2rayN 开启 TUN 模式后支持秒切分流模式".to_string()
+        };
         return Ok(ActionFeedback {
             ok: false,
-            notice: Some("需在 v2rayN 开启 TUN 模式后支持秒切分流模式".to_string()),
+            notice: Some(notice),
             status,
         });
     }
